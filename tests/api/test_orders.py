@@ -21,7 +21,7 @@ def test_quota_reflects_seeded_capacity(pretix: PretixClient, workshop: Workshop
     )
 
 
-def test_replaying_create_order_does_not_consume_a_second_ticket(
+def test_retrying_an_order_uses_one_seat(
     pretix: PretixClient, workshop: Workshop
 ) -> None:
     email = "avery@example.com"

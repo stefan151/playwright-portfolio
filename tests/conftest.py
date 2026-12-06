@@ -11,7 +11,7 @@ from playwright.sync_api import Page, Playwright
 from tests.clients.pretix import PretixClient
 from tests.data import Workshop
 from tests.pages.catalog import CatalogPage
-from tests.validators.api import assert_status, read_json, validate_orders
+from tests.validators.api import assert_status, read_json
 
 
 ORGANIZER = "playwright-portfolio"
@@ -109,11 +109,11 @@ def workshop(pretix: PretixClient, pretix_url: str) -> Iterator[Workshop]:
             capacity=capacity,
         )
     finally:
-        # pretix only lets us delete the event once its test orders are gone.
-        orders = validate_orders(pretix.orders(slug))
+        # An order can fail validation and still need to be deleted.
+        orders = read_json(pretix.orders(slug), HTTPStatus.OK)
         assert orders["count"] == len(orders["results"]), "Unexpected pagination in a test event."
         for order in orders["results"]:
-            assert order["event"] == slug and order["testmode"]
+            assert order["event"] == slug and order["testmode"] is True
             assert_status(pretix.delete_order(slug, order["code"]), HTTPStatus.NO_CONTENT)
         assert_status(pretix.delete_event(slug), HTTPStatus.NO_CONTENT)
 

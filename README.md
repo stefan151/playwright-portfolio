@@ -1,10 +1,23 @@
-# Testing pretix with Playwright
+# Testing pretix checkout with Playwright
 
-A small Python test suite for the pretix ticket shop and REST API. The main test books the last two seats in a free workshop, checks the paid order through the API, and goes back to the shop to see that it’s fully booked. [pretix source and license](https://github.com/pretix/pretix/blob/master/LICENSE)
+[![Playwright tests](https://github.com/stefan151/playwright-portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/stefan151/playwright-portfolio/actions/workflows/ci.yml)
 
-## Run the suite
+I used [pretix](https://github.com/pretix/pretix) as the app under test for this Python and pytest project. The main scenario books the last two seats for a free workshop, checks the order through the API, and goes back to the shop to see that it’s fully booked.
 
-From this folder, run the commands below with Docker Compose and Python 3.12. The host Python command creates the test organizer and saves its API token in `.pretix-token`. The test image installs Chromium, Firefox, and WebKit for headless runs. [Playwright browser installation](https://playwright.dev/python/docs/browsers)
+## What the tests cover
+
+- [Browser tests](tests/e2e/test_registration.py) check that tickets are available, that an invalid email stops checkout, and that a completed booking uses the last two seats.
+- [API tests](tests/api/test_orders.py) check the starting quota, reject orders over capacity, and verify that retrying with the same idempotency key creates one order.
+
+The full run is 12 checks. Three browser scenarios run on Chromium, Firefox, and WebKit, and three scenarios use the REST API directly.
+
+## A detail from the Docker run
+
+The storefront can show available seats for a few seconds after the API reports zero. The last-seat test checks the order and quota first, then reopens the shop within a short limit to check for the `FULLY BOOKED` label. This keeps the browser check useful even with pretix’s availability cache turned on.
+
+## Run it locally
+
+From this folder, use Docker Compose and Python 3.12. The Python command creates the test organizer and saves its generated API token in the ignored `.pretix-token` file.
 
 ```sh
 docker compose up -d --wait --wait-timeout 180
@@ -12,39 +25,36 @@ python infra/seed.py
 docker compose run --build --rm tests
 ```
 
-Use `python3` if that’s how Python 3.12 is installed on your machine.
+Use `python3` if that’s your Python command. The first build downloads the app and browsers. Each test creates its own event on pretix 2026.10.0 and cleans up the test orders and event afterward. Mailpit catches confirmation emails on the Compose network.
 
-Compose runs pretix 2026.10.0 on a private network with PostgreSQL, Redis, and Mailpit. Each test creates a fresh event in test mode and removes its orders and event on cleanup. Mailpit catches the checkout emails.
-
-After the first build, run just the API or smoke tests with either command.
+After the first build, you can run a smaller set of checks.
 
 ```sh
 docker compose run --rm tests tests/api
 docker compose run --rm tests -m smoke
 ```
 
-Open `artifacts/report.html` for the results. If a browser test fails, look under `artifacts/playwright/` for the screenshot and trace. Use `docker compose down` when you’re done. [Playwright Trace Viewer](https://playwright.dev/python/docs/trace-viewer)
+Open `artifacts/report.html` for the results. Failed browser tests save a screenshot and trace under `artifacts/playwright/`. GitHub Actions runs the same Compose commands and uploads these files. Run `docker compose down` when you’re done. [Workflow](.github/workflows/ci.yml) · [Playwright Trace Viewer](https://playwright.dev/python/docs/trace-viewer)
 
-## Test an existing pretix instance
+## Where to look in the code
 
-Use a dedicated test instance with the `playwright-portfolio` organizer. Set these in your shell using the values shown in [the example env file](.env.example). Compose fills in its own URL and uses the generated token file.
+- [Page objects](tests/pages/) hold the locators and checkout actions.
+- The [pretix client](tests/clients/pretix.py) sends the requests. The [validators](tests/validators/) check the UI, response schemas, and rules such as how many seats an order uses.
+- The [pytest fixture](tests/conftest.py) creates and removes each workshop through the API so the tests can run independently.
 
-| Variable | Used for |
+## Use an existing pretix test instance
+
+Set these in your shell if you already have a test instance and a token for the `playwright-portfolio` organizer. The [example env file](.env.example) shows the names.
+
+| Variable | Default or fallback |
 | --- | --- |
-| `PRETIX_BASE_URL` | The pretix URL. Defaults to `http://127.0.0.1:8345` when running pytest on the host. |
-| `PRETIX_API_TOKEN` | A token for the test organizer. Pytest reads `.pretix-token` if the variable is empty. |
+| `PRETIX_BASE_URL` | `http://127.0.0.1:8345` when pytest runs on the host. Compose uses `http://pretix`. |
+| `PRETIX_API_TOKEN` | The generated `.pretix-token` file if the environment variable is empty. |
 
-Run these commands in an active Python 3.12 virtual environment.
+With a Python 3.12 virtual environment active, install the dependencies and run pytest.
 
 ```sh
 python -m pip install -r requirements.txt
 python -m playwright install chromium
 python -m pytest
 ```
-
-## Where to look
-
-- [Browser tests](tests/e2e/) and [API tests](tests/api/) show the scenarios and their expected outcomes.
-- [Page objects](tests/pages/) hold the locators and checkout actions. The [pretix client](tests/clients/pretix.py) holds the API calls.
-- [Validators](tests/validators/) check the UI, JSON schemas, and rules such as how many seats an order uses.
-- [Fixtures](tests/conftest.py) set up and clean up the test event. [GitHub Actions](.github/workflows/ci.yml) runs the same Compose commands and uploads the reports.
