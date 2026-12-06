@@ -4,3 +4,4 @@
 .venv/
 artifacts/
 **/__pycache__/
+.git/
