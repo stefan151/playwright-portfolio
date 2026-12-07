@@ -6,4 +6,3 @@ artifacts/
 .pretix-token
 .env
 .env.*
-!.env.example

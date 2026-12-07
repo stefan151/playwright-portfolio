@@ -1,7 +1,0 @@
-.env*
-.pretix-token
-.pytest_cache/
-.venv/
-artifacts/
-**/__pycache__/
-.git/
