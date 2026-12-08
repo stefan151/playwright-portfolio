@@ -3,6 +3,15 @@ from playwright.sync_api import Page, Playwright
 
 from tests.pages.catalog import CatalogPage
 from tests.pages.login import LoginPage
+from tests.settings import DemoAccounts, read_demo_accounts
+
+
+@pytest.fixture(scope="session")
+def demo_accounts() -> DemoAccounts:
+    try:
+        return read_demo_accounts()
+    except ValueError as error:
+        raise pytest.UsageError(str(error)) from None
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -18,6 +27,6 @@ def login(page: Page) -> LoginPage:
 
 
 @pytest.fixture
-def catalog(login: LoginPage) -> CatalogPage:
-    login.sign_in()
+def catalog(login: LoginPage, demo_accounts: DemoAccounts) -> CatalogPage:
+    login.sign_in(demo_accounts.username, demo_accounts.password)
     return CatalogPage(login.page)

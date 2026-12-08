@@ -10,7 +10,7 @@ class LoginPage:
     def open(self) -> None:
         self.page.goto("/")
 
-    def sign_in(self, username: str = "standard_user") -> None:
+    def sign_in(self, username: str, password: str) -> None:
         self.form.get_by_role("textbox", name="Username").fill(username)
-        self.form.get_by_role("textbox", name="Password").fill("secret_sauce")
+        self.form.get_by_role("textbox", name="Password").fill(password)
         self.form.get_by_role("button", name="Login", exact=True).click()

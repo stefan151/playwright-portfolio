@@ -1,17 +1,26 @@
 # SauceDemo tests with Playwright
 
-I use [SauceDemo](https://www.saucedemo.com/) to test a small shopping flow with Python, pytest, and Playwright. Sauce Labs hosts the demo and puts the test credentials right on the login page. The [app source](https://github.com/saucelabs/sample-app-web) is available under the MIT license.
+I built this suite to show how I organize browser tests in Python with pytest and Playwright. It runs against [SauceDemo](https://www.saucedemo.com/), a public shop demo hosted by Sauce Labs. The [app source](https://github.com/saucelabs/sample-app-web) is MIT-licensed.
 
 ## What I test
 
-- A standard user can reach the catalog and a locked-out user sees an error.
-- Removing the last item empties the cart.
+- A regular shopper can open the catalog, and a locked account gets an error.
+- The cart is empty after the shopper removes its last item.
 - Checkout requires a postal code.
-- A customer can buy two products and see an order confirmation. Before placing the order I check that the subtotal matches the prices from the cart and that the total includes tax.
+- A shopper can buy two products and get an order confirmation. I check the subtotal against the prices from the cart and verify that the total includes the displayed tax.
 
-## Run the tests
+## Where to start in the code
 
-With a Python 3.12 virtual environment active, run these commands from the repo root. The tests use the live demo, so setup takes Python, Chromium, and an internet connection.
+- [The checkout test](tests/e2e/test_checkout.py) reads in the order a shopper uses the site.
+- [Page objects](tests/pages/) keep the locators next to the actions that use them. Most assertions stay in the tests.
+- [The checkout validator](tests/validators/ui.py) checks the prices with `Decimal` so the comparisons are exact.
+- [Fixtures](tests/conftest.py) handle the login setup. Playwright opens a fresh browser context for every test, so carts are independent.
+
+## Running the tests
+
+Copy [.env.example](.env.example) to `.env` and fill in the regular username, locked-out username, and shared password shown on the [demo login page](https://www.saucedemo.com/). Exporting those variables in your shell works too. Git ignores the filled-in file. [GitHub Actions](.github/workflows/ci.yml) supplies the same variables from repository secrets.
+
+With Python 3.12 and a virtual environment active, run these commands from the repo root.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -19,13 +28,15 @@ python -m playwright install chromium
 python -m pytest
 ```
 
-For a quick run, use `python -m pytest -m smoke`. Add `--headed` to watch the browser. The demo URL is set in [pytest.ini](pytest.ini) and can be overridden with `--base-url`.
+Use `python -m pytest -m smoke` for just login and checkout. Open `artifacts/report.html` for the results. If you need to see where a browser test went wrong, add `--tracing=retain-on-failure` and keep the resulting trace local because it can include what you typed.
 
-## Where to look
+### Docker
 
-- [Tests](tests/e2e/) read in the order a shopper would use the site.
-- [Page objects](tests/pages/) hold the locators and browser actions.
-- The [checkout validator](tests/validators/ui.py) checks the order totals with `Decimal` so price comparisons stay exact.
-- [Fixtures](tests/conftest.py) handle opening the app and logging in when a test needs it. Playwright starts each test in a fresh browser context, so the cart starts empty.
+The container runs the tests against the same hosted shop. Use the filled-in `.env` file for this command.
 
-Open `artifacts/report.html` for the test results. Failed tests keep a screenshot and a Playwright trace under `artifacts/playwright/`. The [GitHub Actions workflow](.github/workflows/ci.yml) runs the same suite and uploads the reports.
+```sh
+docker build -t playwright-portfolio .
+docker run --rm --init --shm-size=512m --env-file .env playwright-portfolio
+```
+
+The Docker run prints its results to the terminal. The image installs headless Chromium and its system dependencies.

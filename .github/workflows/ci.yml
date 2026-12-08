@@ -2,7 +2,7 @@ name: Playwright tests
 
 on:
   push:
-  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,18 +16,14 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - name: Install Python dependencies
-        run: python -m pip install -r requirements.txt
-      - name: Install Chromium
-        run: python -m playwright install --with-deps chromium
-      - name: Run tests
-        run: python -m pytest
-      - name: Upload test results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v5
-        with:
-          name: playwright-portfolio-results
-          path: artifacts/
+      - name: Build the test image
+        run: docker build -t playwright-portfolio .
+      - name: Run against SauceDemo
+        env:
+          SAUCEDEMO_USERNAME: ${{ secrets.SAUCEDEMO_USERNAME }}
+          SAUCEDEMO_LOCKED_OUT_USERNAME: ${{ secrets.SAUCEDEMO_LOCKED_OUT_USERNAME }}
+          SAUCEDEMO_PASSWORD: ${{ secrets.SAUCEDEMO_PASSWORD }}
+        run: |
+          docker run --rm --init --shm-size=512m \
+            -e SAUCEDEMO_USERNAME -e SAUCEDEMO_LOCKED_OUT_USERNAME -e SAUCEDEMO_PASSWORD \
+            playwright-portfolio --tb=no
