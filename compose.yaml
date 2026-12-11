@@ -1,0 +1,45 @@
+services:
+  gitea:
+    image: docker.gitea.com/gitea:1.27.3
+    environment:
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__database__PATH: /data/gitea/gitea.db
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__server__ROOT_URL: http://localhost:3310/
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__service__DISABLE_REGISTRATION: "false"
+      GITEA__actions__ENABLED: "false"
+      GITEA__log__LEVEL: warn
+    ports:
+      - "127.0.0.1:3310:3000"
+    volumes:
+      - gitea-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  suite:
+    build:
+      context: .
+      args:
+        PLAYWRIGHT_BROWSERS: ${PLAYWRIGHT_BROWSERS:-chromium firefox webkit}
+    init: true
+    shm_size: 512mb
+    environment:
+      GITEA_BASE_URL: http://gitea:3000
+      GITEA_DB_PATH: /gitea-data/gitea/gitea.db
+      GITEA_VISUAL: "1"
+      SAUCEDEMO_BASE_URL:
+      SAUCEDEMO_USERNAME:
+      SAUCEDEMO_LOCKED_OUT_USERNAME:
+      SAUCEDEMO_PASSWORD:
+      CHECKOUT_FIRST_NAME:
+      CHECKOUT_LAST_NAME:
+      CHECKOUT_POSTAL_CODE:
+    volumes:
+      - gitea-data:/gitea-data:ro
+
+volumes:
+  gitea-data:
