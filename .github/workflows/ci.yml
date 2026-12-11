@@ -3,27 +3,81 @@ name: Playwright tests
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Test coverage
+        type: choice
+        options: [smoke, regression]
+        default: smoke
 
 permissions:
   contents: read
 
 jobs:
-  test:
+  quality:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Build the test image
-        run: docker build -t playwright-portfolio .
-      - name: Run against SauceDemo
-        env:
-          SAUCEDEMO_USERNAME: ${{ secrets.SAUCEDEMO_USERNAME }}
-          SAUCEDEMO_LOCKED_OUT_USERNAME: ${{ secrets.SAUCEDEMO_LOCKED_OUT_USERNAME }}
-          SAUCEDEMO_PASSWORD: ${{ secrets.SAUCEDEMO_PASSWORD }}
-        run: |
-          docker run --rm --init --shm-size=512m \
-            -e SAUCEDEMO_USERNAME -e SAUCEDEMO_LOCKED_OUT_USERNAME -e SAUCEDEMO_PASSWORD \
-            playwright-portfolio --tb=no
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip check
+      - run: python -m ruff check .
+      - run: python -m ruff format --check .
+      - run: python -m pytest --collect-only -q -o addopts=
+
+  smoke:
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      PLAYWRIGHT_BROWSERS: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run browser smoke tests
+        run: python3 scripts/run_docker.py -- --browser "${{ matrix.browser }}" -n 2 -m smoke
+      - name: Upload reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: smoke-${{ matrix.browser }}
+          path: artifacts/docker/
+          if-no-files-found: ignore
+
+  regression:
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.suite == 'regression') || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT_BROWSERS: chromium
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Start Gitea
+        run: docker compose up -d --wait --wait-timeout 90 gitea
+      - name: Run smoke and regression
+        run: python3 scripts/run_docker.py -- --browser chromium -n 2
+      - name: Upload reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: regression-chromium
+          path: artifacts/docker/
+          if-no-files-found: ignore
+      - name: Stop the test server
+        if: ${{ always() }}
+        run: docker compose down --volumes --timeout 10
