@@ -1,4 +1,4 @@
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 
 class CheckoutPage:
@@ -12,10 +12,18 @@ class CheckoutPage:
         self.confirmation = page.get_by_role("heading", name="Thank you for your order!")
 
     def continue_with(self, first_name: str, last_name: str, postal_code: str) -> None:
-        self.form.get_by_role("textbox", name="First Name").fill(first_name)
-        self.form.get_by_role("textbox", name="Last Name").fill(last_name)
-        self.form.get_by_role("textbox", name="Zip/Postal Code").fill(postal_code)
+        for label, value in (
+            ("First Name", first_name),
+            ("Last Name", last_name),
+            ("Zip/Postal Code", postal_code),
+        ):
+            field = self.form.get_by_role("textbox", name=label)
+            field.fill(value)
+            expect(field).to_have_value(value)
         self.form.get_by_role("button", name="Continue", exact=True).click()
+
+    def cancel(self) -> None:
+        self.page.get_by_role("button", name="Cancel", exact=True).click()
 
     def finish(self) -> None:
         self.page.get_by_role("button", name="Finish", exact=True).click()
