@@ -29,3 +29,22 @@ def test_checkout_requires_a_postal_code(catalog: CatalogPage) -> None:
 
     expect(checkout.error).to_have_text("Error: Postal Code is required")
     expect(checkout.form).to_be_visible()
+
+
+def test_checkout_excludes_a_product_removed_from_the_cart(catalog: CatalogPage) -> None:
+    kept = "Sauce Labs Bike Light"
+    removed = "Sauce Labs Backpack"
+    catalog.add_to_cart(kept)
+    catalog.add_to_cart(removed)
+    cart = catalog.open_cart()
+    price = cart.price(kept)
+
+    cart.remove(removed)
+    expect(cart.items).to_have_count(1)
+    expect(cart.item(kept)).to_be_visible()
+
+    checkout = cart.checkout()
+    checkout.continue_with("Avery", "Reed", "12345")
+    expect(checkout.items).to_have_count(1)
+    expect(checkout.items).to_contain_text(kept)
+    assert_order_totals(checkout, [price])

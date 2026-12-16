@@ -6,6 +6,7 @@ class CheckoutPage:
         self.page = page
         self.form = page.get_by_role("form", name="Checkout information")
         self.error = page.get_by_test_id("error")
+        self.items = page.get_by_test_id("inventory-item")
         self.subtotal = page.get_by_test_id("subtotal-label")
         self.tax = page.get_by_test_id("tax-label")
         self.total = page.get_by_test_id("total-label")
