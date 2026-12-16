@@ -3,13 +3,32 @@ name: Playwright tests
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip check
+      - run: python -m ruff check .
+      - run: python -m mypy
+      - run: python -m pytest --collect-only -q -o addopts=
+
   test:
+    needs: quality
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -26,4 +45,4 @@ jobs:
         run: |
           docker run --rm --init --shm-size=512m \
             -e SAUCEDEMO_USERNAME -e SAUCEDEMO_LOCKED_OUT_USERNAME -e SAUCEDEMO_PASSWORD \
-            playwright-portfolio --tb=no
+            playwright-portfolio --tb=no --show-capture=no

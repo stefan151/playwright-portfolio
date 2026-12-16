@@ -6,3 +6,11 @@ artifacts/
 .env
 .env.*
 !.env.example
+
+.idea/
+.mypy_cache/
+.ruff_cache/
+*.log
+test-results/
+playwright-report/
+trace*.zip
