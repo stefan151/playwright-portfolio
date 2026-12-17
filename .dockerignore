@@ -1,6 +1,7 @@
 *
 !requirements.txt
 !pytest.ini
+!pyproject.toml
 !tests/
 !tests/**
 **/__pycache__

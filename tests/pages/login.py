@@ -8,7 +8,7 @@ class LoginPage:
         self.error = page.get_by_test_id("error")
 
     def open(self) -> None:
-        self.page.goto("/")
+        self.page.goto("/", wait_until="domcontentloaded")
 
     def sign_in(self, username: str, password: str) -> None:
         self.form.get_by_role("textbox", name="Username").fill(username)
