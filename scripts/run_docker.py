@@ -26,7 +26,6 @@ def main() -> int:
                 "compose",
                 "run",
                 "--build",
-                "--no-deps",
                 "-T",
                 "--name",
                 name,

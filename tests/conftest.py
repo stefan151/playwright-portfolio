@@ -35,13 +35,6 @@ from tests.support.diagnostics import (
 log = logging.getLogger(__name__)
 
 
-def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addoption("--gitea-url", help="URL of a disposable Gitea instance")
-    parser.addoption(
-        "--update-visual", action="store_true", help="Save a candidate visual baseline to artifacts"
-    )
-
-
 def pytest_configure(config: pytest.Config) -> None:
     load_local_settings()
     for flag in ("--tracing", "--screenshot", "--video"):
