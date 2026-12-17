@@ -1,16 +1,8 @@
 import os
-from collections.abc import Callable
 from typing import Any
 
 import pytest
-from playwright.sync_api import (
-    Browser,
-    BrowserContext,
-    Page,
-    Playwright,
-    StorageState,
-    expect,
-)
+from playwright.sync_api import Browser, Page, Playwright, expect
 
 from diagnostics import SECRETS, failure_screenshots, remember_secrets, scrub_report
 from pages.catalog import CatalogPage
@@ -50,57 +42,10 @@ def use_sauce_test_ids(playwright: Playwright):
 
 
 @pytest.fixture(scope="session")
-def sauce_url(pytestconfig: pytest.Config):
+def base_url(pytestconfig: pytest.Config):
     return (
         pytestconfig.getoption("--base-url") or os.getenv("SAUCEDEMO_BASE_URL") or DEMO_URL
     ).rstrip("/")
-
-
-@pytest.fixture(scope="session")
-def demo_accounts(browser: Browser, sauce_url: str, pytestconfig: pytest.Config):
-    try:
-        accounts = configured_demo_accounts()
-    except ValueError as error:
-        raise pytest.UsageError(str(error)) from None
-
-    if accounts is None:
-        if sauce_url != DEMO_URL:
-            raise pytest.UsageError("Set the demo account variables for a custom SauceDemo URL.")
-        # The hosted demo publishes these accounts on its login page.
-        with browser.new_context(base_url=sauce_url) as context:
-            page = context.new_page()
-            page.goto("/", wait_until="domcontentloaded")
-            users = page.get_by_test_id("login-credentials").inner_text().splitlines()[1:]
-            password = page.get_by_test_id("login-password").inner_text().splitlines()[-1]
-        accounts = DemoAccounts(users[0].strip(), users[1].strip(), password.strip())
-
-    remember_secrets(
-        pytestconfig, accounts.username, accounts.locked_out_username, accounts.password
-    )
-    return accounts
-
-
-@pytest.fixture(scope="session")
-def customer(pytestconfig: pytest.Config):
-    data = Customer.from_env()
-    remember_secrets(pytestconfig, data.first_name, data.last_name, data.postal_code)
-    return data
-
-
-@pytest.fixture(scope="session")
-def sauce_state(browser: Browser, sauce_url: str, demo_accounts: DemoAccounts):
-    with browser.new_context(base_url=sauce_url) as context:
-        page = context.new_page()
-        login = LoginPage(page)
-        login.open()
-        login.sign_in(demo_accounts.username, demo_accounts.password)
-        expect(CatalogPage(page).title).to_have_text("Products")
-        return context.storage_state()
-
-
-@pytest.fixture(scope="session")
-def browser_context_args(browser_context_args: dict[str, Any], sauce_url: str):
-    return {**browser_context_args, "base_url": sauce_url}
 
 
 @pytest.fixture
@@ -111,11 +56,33 @@ def login(page: Page):
 
 
 @pytest.fixture
-def catalog(new_context: Callable[..., BrowserContext], sauce_state: StorageState):
-    context = new_context(storage_state=sauce_state)
-    page: Page = context.new_page()
-    # The title shows that inventory is ready while other assets may still be loading.
-    page.goto("/inventory.html", wait_until="commit")
-    catalog_page = CatalogPage(page)
-    expect(catalog_page.title).to_have_text("Products")
-    return catalog_page
+def demo_accounts(login: LoginPage, base_url: str, pytestconfig: pytest.Config):
+    try:
+        accounts = configured_demo_accounts()
+    except ValueError as error:
+        raise pytest.UsageError(str(error)) from None
+
+    if accounts is None:
+        if base_url != DEMO_URL:
+            raise pytest.UsageError("Set the demo account variables for a custom SauceDemo URL.")
+        accounts = login.published_accounts()
+
+    remember_secrets(
+        pytestconfig, accounts.username, accounts.locked_out_username, accounts.password
+    )
+    return accounts
+
+
+@pytest.fixture
+def catalog(login: LoginPage, demo_accounts: DemoAccounts):
+    login.sign_in(demo_accounts.username, demo_accounts.password)
+    products = CatalogPage(login.page)
+    expect(products.title).to_have_text("Products")
+    return products
+
+
+@pytest.fixture(scope="session")
+def customer(pytestconfig: pytest.Config):
+    data = Customer.from_env()
+    remember_secrets(pytestconfig, data.first_name, data.last_name, data.postal_code)
+    return data

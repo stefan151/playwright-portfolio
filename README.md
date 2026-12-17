@@ -32,7 +32,9 @@ artifacts/report.html      Latest run, ignored by Git
 
 **[Checkout](tests/e2e/test_checkout.py)** · Add two products → remember the cheaper price → remove the other product → check the remaining item and totals. The [validator](validators/ui.py) uses Decimal and the [shop’s 8% tax rule](https://github.com/saucelabs/sample-app-web/blob/53e742c15295d1463c39ad92bb00b817691f0f00/src/utils/orderCalculations.js), rounded to cents.
 
-Login tests start on the sign-in page. Other browser tests reuse a signed-in session from memory. Each test gets a fresh browser context so changes to one cart stay in that test.
+Each browser test starts in a fresh session. The [login fixture](conftest.py) opens the sign-in page. Tests that ask for `catalog` also sign in and wait for the Products heading. The cart isolation test signs in twice with the same account and checks that the second cart is empty.
+
+The [unit tests](tests/unit/) check price parsing, tax rounding and redaction of sensitive values in failure messages. Run them with `python -m pytest tests/unit` without visiting the shop.
 
 ## Run the tests
 
@@ -60,7 +62,7 @@ python -m pytest -m regression -n 2
 | `-m smoke`, `-m regression` | Select marked tests. Omit the filter for all groups. | Decorators on tests, registered in [pytest.ini](pytest.ini) |
 | `-k removed`, `-x`, `--collect-only -q` | Match names, stop on first failure or list selected tests. | pytest |
 | `-n 2`, `-n auto`, `-n 0` | Two workers, automatic count or serial execution. | pytest-xdist |
-| `--base-url` | Override the shop URL. | pytest-base-url and [fixtures](conftest.py) |
+| `--base-url` | Override the shop URL. | pytest-playwright and the [base_url fixture](conftest.py) |
 | `--html` | Choose a different report path for a native run. | [pytest.ini](pytest.ini) under `addopts` |
 
 Run `python -m pytest --help` for all flags. Edit `addopts` for persistent defaults. URL flags take precedence over shell variables, then the local `.env` file.

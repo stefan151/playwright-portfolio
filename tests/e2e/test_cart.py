@@ -1,9 +1,9 @@
-from collections.abc import Callable
-
 import pytest
-from playwright.sync_api import BrowserContext, StorageState, expect
+from playwright.sync_api import expect
 
 from pages.catalog import CatalogPage
+from pages.login import LoginPage
+from settings import DemoAccounts
 
 pytestmark = pytest.mark.regression
 BACKPACK = "Sauce Labs Backpack"
@@ -37,17 +37,17 @@ def test_cart_survives_a_refresh_and_return_from_inventory(catalog: CatalogPage)
     expect(cart.item(BACKPACK)).to_have_count(0)
 
 
-def test_cached_login_does_not_share_cart_state(
-    catalog: CatalogPage,
-    new_context: Callable[..., BrowserContext],
-    sauce_state: StorageState,
+def test_separate_sessions_have_independent_carts(
+    catalog: CatalogPage, demo_accounts: DemoAccounts, new_context
 ):
     catalog.add_to_cart(BACKPACK)
-    context = new_context(storage_state=sauce_state)
-    other_page = context.new_page()
-    other_page.goto("/inventory.html", wait_until="commit")
-
     original_cart = catalog.open_cart()
+
+    # Sign in with the same account in a second, independent browser session.
+    other_page = new_context().new_page()
+    login = LoginPage(other_page)
+    login.open()
+    login.sign_in(demo_accounts.username, demo_accounts.password)
     other_catalog = CatalogPage(other_page)
     expect(other_catalog.title).to_have_text("Products")
     other_cart = other_catalog.open_cart()
