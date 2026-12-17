@@ -1,6 +1,8 @@
 # Playwright automation portfolio
 
-This is a Python and pytest project for testing two applications. [SauceDemo](https://www.saucedemo.com/) makes it easy to see the browser suite in action, and Sauce Labs publishes the [app source](https://github.com/saucelabs/sample-app-web). [Gitea](https://github.com/go-gitea/gitea) gives the suite a real API and database for checks that need to inspect more than the page.
+[![Playwright tests](https://github.com/stefan151/playwright-portfolio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stefan151/playwright-portfolio/actions/workflows/ci.yml)
+
+[SauceDemo](https://www.saucedemo.com/) makes it easy to see the browser suite in action, and Sauce Labs publishes the [app source](https://github.com/saucelabs/sample-app-web). [Gitea](https://github.com/go-gitea/gitea) gives the suite a real API and database for checks that need to inspect more than the page.
 
 ## What the suite covers
 
@@ -11,12 +13,28 @@ This is a Python and pytest project for testing two applications. [SauceDemo](ht
 
 I chose Gitea because the official [Docker image](https://docs.gitea.com/1.25/installation/install-with-docker/) runs the web app, REST API and SQLite in one service. Repositories have permissions that can be checked both in the UI and through the API. The pinned app version also gives the visual and database tests something stable to run against.
 
-## How the tests are organized
+## Project map
 
-- [SauceDemo scenarios](tests/e2e/) use [page objects](tests/pages/) for locators and actions. The [checkout validator](tests/validators/ui.py) works with `Decimal`. It uses the prices from the cart to calculate the subtotal, the demo's 8% tax rounded to cents, and the total. The rate comes from the published checkout calculation. [SauceDemo tax calculation](https://github.com/saucelabs/sample-app-web/blob/53e742c15295d1463c39ad92bb00b817691f0f00/src/utils/orderCalculations.js)
-- [Gitea scenarios](tests/gitea/) use Playwright's request context to create repositories, manage collaborators and read back issues. [The browser-to-API test](tests/gitea/test_issues.py) checks the fields submitted by the form, the server response and the issue saved by Gitea.
-- [Fixtures](tests/conftest.py) keep authentication state in memory. Each test gets a new browser context. Gitea workers register their own accounts and create a private repository per test. The repository is deleted at teardown.
-- [Diagnostics](tests/support/diagnostics.py) save masked screenshots and action traces for browser failures. The unit tests cover money parsing and the filtering used for reports and traces.
+```text
+.github/workflows/ci.yml   When to run, which browsers and what to upload
+docs/                      Screenshots from actual reports
+scripts/run_docker.py      Build the runner, run pytest, copy reports, clean up
+tests/
+├── conftest.py            Shared fixtures, browser contexts and custom flags
+├── settings.py            Environment variables and checkout data
+├── e2e/                   SauceDemo scenarios
+├── pages/                 SauceDemo locators and actions
+├── validators/            Price, tax and total checks
+├── gitea/                 API helpers, fixtures, issue page and tests
+│   └── baselines/         Reference screenshot for the issue form
+├── support/               Mask screenshots and filter traces and reports
+└── unit/                  Check money and diagnostics without opening a browser
+artifacts/                 Generated reports and failure files (ignored by Git)
+```
+
+**[Checkout](tests/e2e/test_checkout.py)** · Add two products → remember the cheaper price → remove the other product → check the remaining item and totals. The [validator](tests/validators/ui.py) uses Decimal and the [shop’s 8% tax rule](https://github.com/saucelabs/sample-app-web/blob/53e742c15295d1463c39ad92bb00b817691f0f00/src/utils/orderCalculations.js), rounded to cents.
+
+**[Gitea](tests/gitea/test_issues.py)** · Create a private repo by API → submit an issue in the browser → check the request and response → read the saved issue by API → delete the repo. Each worker has its own accounts. Both suites reuse login state in memory and open a fresh context per browser test.
 
 ## Run the tests
 
@@ -32,15 +50,28 @@ A fresh Linux host may also need `python -m playwright install --with-deps`. Chr
 
 ```sh
 python -m pytest tests/e2e --browser chromium --browser firefox --browser webkit -n 2
-python -m pytest tests/e2e/test_checkout.py --browser firefox --headed
+python -m pytest tests/e2e/test_checkout.py -k removed --browser firefox --headed
 python -m pytest -m "regression and not gitea" -n 2
 ```
+
+### Where to change a run
+
+| Option | What it changes | Where it comes from |
+| --- | --- | --- |
+| `--browser firefox`, `--headed` | Engine and visible window. Defaults to headless Chromium. | pytest-playwright |
+| `-m smoke`, `-m regression`, `-m gitea`, `-m visual` | Select marked tests. Omit the filter for all groups. | Decorators on tests, registered in [pytest.ini](pytest.ini) |
+| `-k removed`, `-x`, `--collect-only -q` | Match names, stop on first failure or list selected tests. | pytest |
+| `-n 2`, `-n auto`, `-n 0` | Two workers, automatic count or serial execution. | pytest-xdist |
+| `--base-url`, `--gitea-url`, `--update-visual` | Choose hosts or write a candidate screenshot. | pytest-base-url and [fixtures](tests/conftest.py) |
+| `--html`, `--junitxml`, `--output` | Report paths and browser output directory. | [pytest.ini](pytest.ini) under `addopts` |
+
+Run `python -m pytest --help` for all flags. Edit `addopts` for persistent defaults. URL flags take precedence over shell variables, then the local `.env` file.
 
 SauceDemo publishes its demo accounts on the login page. For a custom deployment, copy [.env.example](.env.example) to `.env`, set `SAUCEDEMO_BASE_URL` and fill in the three login values. `--base-url` overrides the URL. The optional `CHECKOUT_*` settings take synthetic customer data. Use `--gitea-url` or `GITEA_BASE_URL` for a disposable Gitea instance and `GITEA_DB_PATH` if the SQLite file is available to the runner.
 
 ### Docker
 
-With Docker Compose and Python 3 installed, run smoke tests against the hosted demo.
+With Docker Compose and Python 3 installed, run smoke against the hosted demo. Use `python` if that’s your Python 3 command. Before `--`, the script accepts `--artifacts PATH` for the destination. Everything after it goes to pytest.
 
 ```sh
 python3 scripts/run_docker.py -- --browser chromium -m smoke
@@ -54,13 +85,22 @@ python3 scripts/run_docker.py -- --browser chromium -n 2
 docker compose down --volumes
 ```
 
-The Gitea server is also available on `http://localhost:3310` while it runs. To run just its API and browser scenarios directly, use `python -m pytest tests/gitea --gitea-url http://localhost:3310 -n 2`. The database and visual checks require the Compose runner by default. The image builds all three engines unless `PLAYWRIGHT_BROWSERS` is set to a single engine. For example, run `PLAYWRIGHT_BROWSERS=chromium python3 scripts/run_docker.py -- -m smoke` in a POSIX shell.
+The Gitea server is also available on `http://localhost:3310` while it runs. To run just its API and browser scenarios directly, use `python -m pytest tests/gitea --gitea-url http://localhost:3310 -n 2`. The database and visual checks require the Compose runner by default. In [Compose](compose.yaml), the [image](Dockerfile) installs all three engines unless `PLAYWRIGHT_BROWSERS` is set to a single engine. For example, run `PLAYWRIGHT_BROWSERS=chromium python3 scripts/run_docker.py -- -m smoke` in a POSIX shell.
 
 ## Reports and CI
 
 Local runs save HTML and JUnit XML under `artifacts/`. The Docker runner copies reports into a separate directory under `artifacts/docker/` before removing the test container, including when pytest fails. Open a saved trace with `python -m playwright show-trace path/to/trace.zip`.
 
-[GitHub Actions](.github/workflows/ci.yml) checks Ruff formatting and linting, dependency compatibility and test collection. A Linux browser matrix runs smoke on pull requests, pushes to main and manual runs. The wider Chromium job runs on pushes to main or when `regression` is selected in the manual workflow. Each browser job has a time limit and uploads its reports even when a test fails. The workflow uses public demo accounts and generated Gitea accounts.
+```text
+Pull request, main push or manual run
+  └─ Quality (5 min) → dependencies, Ruff, strict mypy, test collection
+      ├─ Every run → smoke in Chromium, Firefox and WebKit (15 min each)
+      └─ Main push or manual regression → Gitea + full Chromium suite (20 min)
+```
+
+Times are job limits. The two branches run independently after quality passes. Each browser job uploads reports even on test failure. No private credentials are needed.
+
+In [Actions](https://github.com/stefan151/playwright-portfolio/actions/workflows/ci.yml), choose **Run workflow → suite → smoke or regression**. Edit [ci.yml](.github/workflows/ci.yml) to change triggers (`on`), engines (`smoke.strategy.matrix.browser`), workers (`-n`) or full-suite conditions (`regression.if`). For local quality checks, install `requirements-dev.txt` and run the commands under `quality.steps`. [pyproject.toml](pyproject.toml) holds the Ruff and mypy rules.
 
 **Passing run**
 

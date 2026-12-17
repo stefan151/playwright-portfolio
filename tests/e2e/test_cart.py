@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import pytest
-from playwright.sync_api import BrowserContext, expect
+from playwright.sync_api import BrowserContext, StorageState, expect
 
 from tests.pages.catalog import CatalogPage
 
@@ -41,7 +41,7 @@ def test_cached_login_does_not_share_cart_state(
     catalog: CatalogPage,
     observed_context: Callable[..., BrowserContext],
     sauce_url: str,
-    sauce_state: dict,
+    sauce_state: StorageState,
 ) -> None:
     catalog.add_to_cart(BACKPACK)
     context = observed_context(base_url=sauce_url, storage_state=sauce_state)

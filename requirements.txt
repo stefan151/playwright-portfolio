@@ -6,4 +6,3 @@ pytest-html==4.2.0
 pytest-playwright==0.10.0
 pytest-xdist==3.9.0
 python-dotenv==1.2.4
-ruff==0.17.7

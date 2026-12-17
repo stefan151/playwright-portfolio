@@ -1,13 +1,13 @@
 from dataclasses import dataclass
 from typing import Any
 
-from playwright.sync_api import APIRequestContext, APIResponse
+from playwright.sync_api import APIRequestContext, APIResponse, StorageState
 
 
 @dataclass(frozen=True, repr=False)
 class Account:
     username: str
-    state: dict
+    state: StorageState
     api: APIRequestContext
 
 

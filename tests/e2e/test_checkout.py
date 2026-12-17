@@ -61,3 +61,25 @@ def test_cancelling_checkout_preserves_cart(catalog: CatalogPage) -> None:
     expect(cart.page.get_by_test_id("title")).to_have_text("Your Cart")
     expect(cart.item(BACKPACK)).to_be_visible()
     expect(cart.item(BACKPACK).get_by_test_id("item-quantity")).to_have_text("1")
+
+
+@pytest.mark.regression
+def test_checkout_excludes_a_product_removed_from_the_cart(
+    catalog: CatalogPage, customer: Customer
+) -> None:
+    kept = BIKE_LIGHT
+    removed = BACKPACK
+    catalog.add_to_cart(kept)
+    catalog.add_to_cart(removed)
+    cart = catalog.open_cart()
+    price = cart.price(kept)
+
+    cart.remove(removed)
+    expect(cart.items).to_have_count(1)
+    expect(cart.item(kept)).to_be_visible()
+
+    checkout = cart.checkout()
+    checkout.continue_with(customer.first_name, customer.last_name, customer.postal_code)
+    expect(checkout.items).to_have_count(1)
+    expect(checkout.items).to_contain_text(kept)
+    assert_order_totals(checkout, [price])

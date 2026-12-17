@@ -5,7 +5,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from playwright.sync_api import Browser, BrowserContext, Error, Page, Playwright, expect
+from playwright.sync_api import (
+    Browser,
+    BrowserContext,
+    Error,
+    Page,
+    Playwright,
+    StorageState,
+    expect,
+)
 
 from tests.pages.catalog import CatalogPage
 from tests.pages.login import LoginPage
@@ -44,7 +52,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 @pytest.hookimpl(wrapper=True)
-def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo) -> Any:
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]) -> Any:
     report = yield
     if report.failed:
         item.stash[FAILED] = True
@@ -94,7 +102,7 @@ def customer() -> Customer:
 
 
 @pytest.fixture(scope="session")
-def sauce_state(browser: Browser, sauce_url: str, demo_accounts: DemoAccounts) -> dict:
+def sauce_state(browser: Browser, sauce_url: str, demo_accounts: DemoAccounts) -> StorageState:
     with browser.new_context(base_url=sauce_url) as context:
         page = context.new_page()
         login = LoginPage(page)
@@ -106,7 +114,10 @@ def sauce_state(browser: Browser, sauce_url: str, demo_accounts: DemoAccounts) -
 
 @pytest.fixture
 def observed_context(
-    browser: Browser, browser_context_args: dict, request: pytest.FixtureRequest, output_path: str
+    browser: Browser,
+    browser_context_args: dict[str, Any],
+    request: pytest.FixtureRequest,
+    output_path: str,
 ) -> Iterator[Callable[..., BrowserContext]]:
     contexts: list[tuple[BrowserContext, bool]] = []
 
@@ -146,7 +157,7 @@ def login(observed_context: Callable[..., BrowserContext], sauce_url: str) -> Lo
 
 @pytest.fixture
 def catalog(
-    observed_context: Callable[..., BrowserContext], sauce_url: str, sauce_state: dict
+    observed_context: Callable[..., BrowserContext], sauce_url: str, sauce_state: StorageState
 ) -> CatalogPage:
     context = observed_context(base_url=sauce_url, storage_state=sauce_state)
     page: Page = context.new_page()
