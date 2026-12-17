@@ -1,51 +1,15 @@
-import json
+from base64 import b64decode
 from pathlib import Path
-from zipfile import ZipFile
+from unittest.mock import Mock
 
 import pytest
 
-from tests.support.diagnostics import scrub_report, write_action_trace
+from diagnostics import failure_screenshots, scrub_report
 
 pytestmark = pytest.mark.regression
 
 
-def test_trace_keeps_action_timing_without_the_recorded_data(tmp_path: Path) -> None:
-    raw = tmp_path / "raw.zip"
-    filtered = tmp_path / "trace.zip"
-    events = [
-        {"type": "context-options", "options": {"headers": "private-data"}},
-        {
-            "type": "before",
-            "callId": "1",
-            "method": "fill",
-            "startTime": 2,
-            "params": {"value": "private-data"},
-        },
-        {"type": "after", "callId": "1", "endTime": 4, "result": "private-data"},
-        {"type": "log", "message": "private-data"},
-    ]
-    with ZipFile(raw, "w") as archive:
-        archive.writestr("trace.trace", "\n".join(map(json.dumps, events)))
-        archive.writestr("trace.network", "private-data")
-        archive.writestr("resources/snapshot", "private-data")
-
-    write_action_trace(raw, filtered)
-
-    with ZipFile(filtered) as archive:
-        assert set(archive.namelist()) == {"trace.trace", "trace.network"}
-        lines = [json.loads(line) for line in archive.read("trace.trace").splitlines()]
-        assert lines[1] == {
-            "type": "before",
-            "callId": "1",
-            "method": "fill",
-            "startTime": 2,
-            "params": {},
-        }
-        assert lines[2]["endTime"] == 4
-        assert all(b"private-data" not in archive.read(name) for name in archive.namelist())
-
-
-def test_redaction_keeps_traceback_and_captured_output(tmp_path: Path) -> None:
+def test_redaction_keeps_traceback_and_captured_output(tmp_path: Path):
     report = pytest.TestReport(
         "test_case",
         (str(tmp_path / "test_case.py"), 1, "test_case"),
@@ -60,3 +24,17 @@ def test_redaction_keeps_traceback_and_captured_output(tmp_path: Path) -> None:
 
     assert report.longreprtext == "test_case.py:2: AssertionError: [redacted]"
     assert report.sections == [("Captured log", "credential=[redacted]")]
+
+
+def test_failure_image_is_embedded_without_saving_a_file():
+    page = Mock()
+    page.screenshot.return_value = b"sample screenshot"
+    browser = Mock(contexts=[Mock(pages=[page])])
+
+    (image,) = failure_screenshots(browser, {"private-value"})
+
+    assert image["mime_type"] == "image/png"
+    assert b64decode(image["content"]) == b"sample screenshot"
+    options = page.screenshot.call_args.kwargs
+    assert "path" not in options
+    assert page.get_by_text("private-value", exact=True) in options["mask"]

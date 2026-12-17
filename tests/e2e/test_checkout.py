@@ -1,16 +1,16 @@
 import pytest
 from playwright.sync_api import expect
 
-from tests.pages.catalog import CatalogPage
-from tests.settings import Customer
-from tests.validators.ui import assert_order_totals
+from pages.catalog import CatalogPage
+from settings import Customer
+from validators.ui import assert_order_totals
 
 BACKPACK = "Sauce Labs Backpack"
 BIKE_LIGHT = "Sauce Labs Bike Light"
 
 
 @pytest.mark.smoke
-def test_two_products_can_be_purchased(catalog: CatalogPage, customer: Customer) -> None:
+def test_two_products_can_be_purchased(catalog: CatalogPage, customer: Customer):
     products = (BACKPACK, BIKE_LIGHT)
     for product in products:
         catalog.add_to_cart(product)
@@ -41,7 +41,7 @@ def test_two_products_can_be_purchased(catalog: CatalogPage, customer: Customer)
 )
 def test_checkout_requires_customer_details(
     catalog: CatalogPage, values: tuple[str, str, str], message: str
-) -> None:
+):
     catalog.add_to_cart(BACKPACK)
     checkout = catalog.open_cart().checkout()
 
@@ -52,7 +52,7 @@ def test_checkout_requires_customer_details(
 
 
 @pytest.mark.regression
-def test_cancelling_checkout_preserves_cart(catalog: CatalogPage) -> None:
+def test_cancelling_checkout_preserves_cart(catalog: CatalogPage):
     catalog.add_to_cart(BACKPACK)
     cart = catalog.open_cart()
 
@@ -66,7 +66,7 @@ def test_cancelling_checkout_preserves_cart(catalog: CatalogPage) -> None:
 @pytest.mark.regression
 def test_checkout_excludes_a_product_removed_from_the_cart(
     catalog: CatalogPage, customer: Customer
-) -> None:
+):
     kept = BIKE_LIGHT
     removed = BACKPACK
     catalog.add_to_cart(kept)

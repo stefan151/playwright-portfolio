@@ -2,7 +2,7 @@ from playwright.sync_api import Page, expect
 
 
 class CheckoutPage:
-    def __init__(self, page: Page) -> None:
+    def __init__(self, page: Page):
         self.page = page
         self.form = page.get_by_role("form", name="Checkout information")
         self.error = page.get_by_test_id("error")
@@ -12,7 +12,7 @@ class CheckoutPage:
         self.total = page.get_by_test_id("total-label")
         self.confirmation = page.get_by_role("heading", name="Thank you for your order!")
 
-    def continue_with(self, first_name: str, last_name: str, postal_code: str) -> None:
+    def continue_with(self, first_name: str, last_name: str, postal_code: str):
         for label, value in (
             ("First Name", first_name),
             ("Last Name", last_name),
@@ -23,8 +23,8 @@ class CheckoutPage:
             expect(field).to_have_value(value)
         self.form.get_by_role("button", name="Continue", exact=True).click()
 
-    def cancel(self) -> None:
+    def cancel(self):
         self.page.get_by_role("button", name="Cancel", exact=True).click()
 
-    def finish(self) -> None:
+    def finish(self):
         self.page.get_by_role("button", name="Finish", exact=True).click()
