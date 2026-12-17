@@ -1,4 +1,3 @@
-import argparse
 import subprocess
 import sys
 from pathlib import Path
@@ -7,17 +6,13 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Run pytest in Docker and copy its reports out.")
-    parser.add_argument("--artifacts", type=Path, default=ROOT / "artifacts/docker")
-    parser.add_argument("pytest_args", nargs=argparse.REMAINDER)
-    args = parser.parse_args()
-    pytest_args = args.pytest_args
+def main():
+    pytest_args = sys.argv[1:]
     if pytest_args[:1] == ["--"]:
         pytest_args = pytest_args[1:]
 
     name = f"portfolio-tests-{uuid4().hex[:10]}"
-    destination = (args.artifacts / name).resolve()
+    destination = ROOT / "artifacts" / "report.html"
     copy_status = 0
     try:
         test_status = subprocess.run(
@@ -47,13 +42,13 @@ def main() -> int:
         )
         if exists:
             try:
-                destination.mkdir(parents=True, exist_ok=True)
+                destination.parent.mkdir(parents=True, exist_ok=True)
                 copy_status = subprocess.run(
-                    ["docker", "cp", f"{name}:/suite/artifacts/.", str(destination)],
+                    ["docker", "cp", f"{name}:/suite/artifacts/report.html", str(destination)],
                     check=False,
                 ).returncode
                 if copy_status == 0:
-                    print(f"Reports saved to {destination}", flush=True)
+                    print(f"Report saved to {destination}", flush=True)
             finally:
                 subprocess.run(["docker", "rm", "-f", name], check=False, stdout=subprocess.DEVNULL)
 

@@ -1,14 +1,14 @@
 import pytest
 from playwright.sync_api import expect
 
-from tests.pages.catalog import CatalogPage
-from tests.validators.ui import read_amount
+from pages.catalog import CatalogPage
+from validators.ui import read_amount
 
 pytestmark = pytest.mark.regression
 
 
 @pytest.mark.parametrize("order", ["az", "za", "lohi", "hilo"])
-def test_sort_changes_the_order_without_losing_products(catalog: CatalogPage, order: str) -> None:
+def test_sort_changes_the_order_without_losing_products(catalog: CatalogPage, order: str):
     expect(catalog.products.first).to_be_visible()
     field = catalog.names if order in {"az", "za"} else catalog.prices
     amounts = order in {"lohi", "hilo"}

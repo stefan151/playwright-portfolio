@@ -12,6 +12,9 @@ RUN python -m pip install --no-cache-dir -r requirements.txt \
     && chown tester:tester /suite
 
 COPY pytest.ini pyproject.toml ./
+COPY conftest.py diagnostics.py settings.py ./
+COPY pages/ pages/
+COPY validators/ validators/
 COPY tests/ tests/
 
 USER tester

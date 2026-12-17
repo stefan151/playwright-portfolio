@@ -7,9 +7,9 @@ from dotenv import load_dotenv
 DEMO_URL = "https://www.saucedemo.com"
 
 
-def load_local_settings() -> None:
+def load_local_settings():
     """Keep shell and CI values ahead of settings in the local .env file."""
-    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    load_dotenv(Path(__file__).resolve().parent / ".env")
 
 
 @dataclass(frozen=True, repr=False)
@@ -19,7 +19,7 @@ class DemoAccounts:
     password: str
 
 
-def configured_demo_accounts() -> DemoAccounts | None:
+def configured_demo_accounts():
     names = ("SAUCEDEMO_USERNAME", "SAUCEDEMO_LOCKED_OUT_USERNAME", "SAUCEDEMO_PASSWORD")
     values = [os.getenv(name, "") for name in names]
     if all(values):
@@ -37,7 +37,7 @@ class Customer:
     postal_code: str
 
     @classmethod
-    def from_env(cls) -> "Customer":
+    def from_env(cls):
         return cls(
             os.getenv("CHECKOUT_FIRST_NAME") or "Avery",
             os.getenv("CHECKOUT_LAST_NAME") or "Reed",

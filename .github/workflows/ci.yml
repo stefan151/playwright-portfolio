@@ -49,13 +49,13 @@ jobs:
           persist-credentials: false
       - name: Run browser smoke tests
         run: python3 scripts/run_docker.py -- --browser "${{ matrix.browser }}" -n 2 -m smoke
-      - name: Upload reports
+      - name: Upload HTML report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v5
         with:
           name: smoke-${{ matrix.browser }}
-          path: artifacts/docker/
-          if-no-files-found: ignore
+          path: artifacts/report.html
+          if-no-files-found: error
 
   regression:
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.suite == 'regression') || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
@@ -70,10 +70,10 @@ jobs:
           persist-credentials: false
       - name: Run smoke and regression
         run: python3 scripts/run_docker.py -- --browser chromium -n 2
-      - name: Upload reports
+      - name: Upload HTML report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v5
         with:
           name: regression-chromium
-          path: artifacts/docker/
-          if-no-files-found: ignore
+          path: artifacts/report.html
+          if-no-files-found: error

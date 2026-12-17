@@ -1,13 +1,13 @@
 import pytest
 from playwright.sync_api import expect
 
-from tests.pages.catalog import CatalogPage
-from tests.pages.login import LoginPage
-from tests.settings import DemoAccounts
+from pages.catalog import CatalogPage
+from pages.login import LoginPage
+from settings import DemoAccounts
 
 
 @pytest.mark.smoke
-def test_standard_login_opens_the_catalog(login: LoginPage, demo_accounts: DemoAccounts) -> None:
+def test_standard_login_opens_the_catalog(login: LoginPage, demo_accounts: DemoAccounts):
     login.sign_in(demo_accounts.username, demo_accounts.password)
 
     expect(CatalogPage(login.page).title).to_have_text("Products")
@@ -24,7 +24,7 @@ def test_standard_login_opens_the_catalog(login: LoginPage, demo_accounts: DemoA
 )
 def test_login_rejects_an_invalid_session(
     login: LoginPage, demo_accounts: DemoAccounts, account: str, message: str
-) -> None:
+):
     if account == "locked":
         login.sign_in(demo_accounts.locked_out_username, demo_accounts.password)
     else:
@@ -35,7 +35,7 @@ def test_login_rejects_an_invalid_session(
 
 
 @pytest.mark.regression
-def test_logout_blocks_direct_access_to_inventory(catalog: CatalogPage) -> None:
+def test_logout_blocks_direct_access_to_inventory(catalog: CatalogPage):
     catalog.sign_out()
     expect(LoginPage(catalog.page).form).to_be_visible()
 

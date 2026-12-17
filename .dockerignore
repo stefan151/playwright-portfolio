@@ -2,6 +2,13 @@
 !requirements.txt
 !pytest.ini
 !pyproject.toml
+!conftest.py
+!diagnostics.py
+!settings.py
+!pages/
+!pages/**
+!validators/
+!validators/**
 !tests/
 !tests/**
 **/__pycache__
